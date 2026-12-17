@@ -1,114 +1,51 @@
-<h1 align="center">fwtriage</h1>
+# fwtriage
 
-<p align="center">
-  A command-line tool for inspecting unknown binary files.
-</p>
+Inspect a small firmware image or binary from the command line. The tool reads the file as bytes, computes its SHA-256 digest and reports signature matches and high-entropy regions. It never executes the input.
 
-<p align="center">
-  <img src="https://img.shields.io/badge/python-3.12+-blue" alt="Python 3.12+">
-  <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT License">
-  <img src="https://img.shields.io/badge/CS50P-final%20project-red" alt="CS50P final project">
-</p>
+## Try the included sample
 
-<p align="center">
-  <a href="#features">Features</a> •
-  <a href="#installation">Installation</a> •
-  <a href="#usage">Usage</a> •
-  <a href="#limitations">Limitations</a> •
-  <a href="docs/README.md">Documentation</a>
-</p>
+Use Python 3.12 or later. The CLI uses only the standard library.
 
-<table width="100%">
-  <tr>
-    <td width="45%" align="center" valign="middle">
-      <img src="assets/demo.gif" alt="fwtriage analyzing a binary file in a terminal" width="100%">
-    </td>
-    <td width="55%" valign="middle">
-      <h2>Inspect unknown binaries</h2>
-      <p>Run several basic file-analysis techniques with one command.</p>
-      <ul>
-        <li>Detect file types from signatures</li>
-        <li>Extract readable strings</li>
-        <li>Analyze file and chunk entropy</li>
-        <li>Scan for embedded-file signatures</li>
-      </ul>
-      <p><code>python project.py samples/combined.bin</code></p>
-    </td>
-  </tr>
-</table>
-
-
-
-## Overview
-
-`fwtriage` is a learning project for quickly inspecting unfamiliar binary files. It brings together several basic analysis techniques in one command: file signature detection, readable-string extraction, entropy analysis, and embedded-file signature scanning.
-
-The project was built to explore how tools such as `binwalk` work by implementing some of the underlying ideas.
-
-## Features
-
-- **File type detection** — checks the file's magic bytes against known signatures.
-- **String extraction** — finds readable ASCII sequences in the file.
-- **Entropy analysis** — calculates entropy for the whole file and for 256-byte chunks to help highlight regions that may be compressed or encrypted.
-- **Embedded-file scanning** — searches for known file signatures inside the input file.
-
-## Installation
-
-```bash
+```sh
 git clone https://github.com/LevXddd/fwtriage.git
 cd fwtriage
+python3 project.py --summary samples/combined.bin
+```
 
-python -m venv .venv
+```text
+Size: 176520 bytes
+SHA-256: e0993f30604c68e2957a76354868519545cf2774c72a5065bf94425cda178548
+File type: ELF executable
+Entropy: 6.22 bits/byte
+High-entropy windows: 37
+Signature matches: 2
+         0  ELF executable
+    174832  PNG image
+```
+
+The first match is the ELF header. The second is a four-byte PNG prefix near the end of the file. Inspect the bytes at offset `174832` to investigate that match. A prefix alone cannot establish whether the image is complete or valid.
+
+## Reading a report
+
+| Signal | Interpretation |
+| --- | --- |
+| SHA-256 | Compare two runs to check whether the input bytes changed. |
+| File type | A short signature at offset zero suggests a format. |
+| Entropy | The distribution of byte values across the file, in bits per byte. |
+| High-entropy windows | Non-overlapping 256-byte chunks scoring at least 7 bits per byte. Compression, encryption and structured data can all produce high scores. |
+| Signature matches | Decimal byte offsets for ELF, ZIP, gzip, PNG, PDF and JPEG prefixes, including the header. |
+
+Omit `--summary` to print individual window scores and printable ASCII runs of at least four characters. Inspect full output locally before sharing it. Extracted strings may include credentials or personal data.
+
+The scanner reads the whole file into memory. Use small regular files. It does not parse complete file structures, unpack archives or extract embedded objects.
+
+## Development
+
+This project began as my CS50P final project. I wanted to understand how much information I could recover from a binary with a few byte-level operations. The [implementation notes](docs/README.md) describe the algorithms and their limits.
+
+```sh
+python3 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
+python -m pytest -q
 ```
-
-## Usage
-
-Analyze a file:
-
-```bash
-python project.py /bin/ls
-```
-
-Try the included sample:
-
-```bash
-python project.py samples/combined.bin
-```
-
-The tool reports the detected file type, extracted strings, entropy information, and any recognized signatures. The exact results depend on the input file.
-
-## How it works
-
-`fwtriage` reads the input file and applies several analyses to its bytes:
-
-1. It checks the beginning of the file for known file signatures.
-2. It extracts runs of printable ASCII bytes.
-3. It calculates Shannon entropy for the whole file and in 256-byte chunks.
-4. It scans for known signatures that may indicate embedded files.
-
-See the [documentation](docs/README.md) for explanations of the individual functions.
-
-## Limitations
-
-This is an educational project, not a replacement for mature forensic tools.
-
-- The entropy analysis uses fixed 256-byte chunks. Small chunks can make the threshold noisy, so a score near the current threshold should not be treated as proof of encryption.
-- Embedded-file signatures are detected, but the files are not extracted.
-- Short signatures can match by coincidence, so a match alone does not confirm that a valid embedded file is present.
-
-## Roadmap
-
-- [ ] Add SHA-256 hashing
-- [ ] Add an entropy visualization
-- [ ] Extract carved files to disk
-- [ ] Revisit the entropy thresholds and chunking strategy
-
-## Alternatives
-
-For real-world analysis, consider established tools such as [`binwalk`](https://github.com/ReFirmLabs/binwalk), `file`, and `strings`. `fwtriage` is primarily a project for learning how some of these techniques work.
-
-## License
-
-This project is licensed under the MIT License. See [`LICENSE`](LICENSE) for details.
